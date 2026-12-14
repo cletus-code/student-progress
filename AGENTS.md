@@ -64,6 +64,10 @@ pass it to the parent.
     "teacherNote": "…"             // 老师寄语 shown at top; Chinese; update when the teacher gives an overall comment
   },
   "updatedAt": "2026-10-20",       // set automatically by `save`
+  "tests": [                       // official/mock IELTS results, shown as the 雅思成绩 card at the top
+    { "date": "2026-12-09", "name": "雅思考试", "listening": 5, "reading": 5, "writing": 5.5, "speaking": 5 }
+    // overall is computed with the official rounding unless you set "overall"; optional "note" (Chinese)
+  ],
   "schedule": [                    // 课表 tab (view-only for parents). One entry per class.
     { "date": "2026-10-29", "lesson": 36, "status": "done" },
     { "date": "2026-11-02", "start": "16:00", "end": "17:30", "lesson": 37, "note": "听力模考" }

@@ -2,7 +2,7 @@
 // 管理密钥只留在内存里；GitHub 令牌（只允许修改本仓库）可选择记在这台设备上。
 
 import { deriveKey, fromB64, decryptBytes, decryptJson, encryptJson, importDataKey } from "./crypto.js?v=f2f942ec75";
-import { validateStudentData } from "./schema.js?v=a157718551";
+import { validateStudentData } from "./schema.js?v=8fa84b7233";
 import { renderCalendar } from "./calendar.js?v=12a87b2523";
 
 const $ = (id) => document.getElementById(id);

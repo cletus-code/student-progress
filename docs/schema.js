@@ -96,6 +96,18 @@ export function validateStudentData(d) {
   checkPractice(problems, "reading", d.reading);
   checkPractice(problems, "listening", d.listening);
 
+  if (d.tests !== undefined) {
+    if (!Array.isArray(d.tests)) problems.push("tests 必须是数组");
+    else d.tests.forEach((t, i) => {
+      const w = `tests[${i}]`;
+      checkDate(problems, w + ".date", t.date);
+      for (const k of ["listening", "reading", "writing", "speaking"]) {
+        if (!isNum(t[k]) || t[k] < 0 || t[k] > 9 || (t[k] * 2) % 1 !== 0) problems.push(`${w}.${k} 必须是 0–9、以 0.5 为单位的分数`);
+      }
+      if (t.overall !== undefined && t.overall !== null && (!isNum(t.overall) || t.overall < 0 || t.overall > 9)) problems.push(`${w}.overall 必须是 0–9 的分数`);
+    });
+  }
+
   if (d.schedule !== undefined) {
     if (!Array.isArray(d.schedule)) problems.push("schedule 必须是数组");
     else d.schedule.forEach((e, i) => {

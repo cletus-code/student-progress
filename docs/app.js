@@ -369,6 +369,42 @@ function recentVsPrevious(values, n = 5) {
   return { recent, prev };
 }
 
+// 雅思总分：四项平均后按官方规则取整到 0.5（.25 进到 .5，.75 进到下一分）。
+function overallBand(t) {
+  const avg = (t.listening + t.reading + t.writing + t.speaking) / 4;
+  const quarter = Math.floor(avg * 4 + 1e-9) / 4; // 先向下取到 0.25
+  return Math.ceil(quarter * 2) / 2;
+}
+
+function testsHtml(data) {
+  const tests = [...(data.tests || [])].sort(byDate);
+  if (!tests.length) return "";
+  const t = tests[tests.length - 1];
+  const overall = typeof t.overall === "number" ? t.overall : overallBand(t);
+  const target = data.student.targetBand;
+  const prev = tests.length > 1 ? tests[tests.length - 2] : null;
+  const parts = [["听力", "listening"], ["阅读", "reading"], ["写作", "writing"], ["口语", "speaking"]];
+  return `<section class="section test-card">
+    <div class="section-head"><h2>雅思成绩</h2><span class="hint">${esc(t.name || "")} · ${esc(fmtDate(t.date))}</span></div>
+    <div class="bands">
+      <div class="band overall"><div class="k">总分</div><div class="v num">${fmtBand(overall)}</div>
+        ${typeof target === "number" ? `<div class="d">目标 ${fmtBand(target)}</div>` : ""}</div>
+      ${parts.map(([label, k]) => {
+        const diff = prev ? t[k] - prev[k] : null;
+        return `<div class="band"><div class="k">${label}</div><div class="v num">${fmtBand(t[k])}</div>
+          ${diff ? `<div class="d ${deltaClass(diff)}">${diff > 0 ? "+" : "−"}${fmtBand(Math.abs(diff))}</div>` : ""}</div>`;
+      }).join("")}
+    </div>
+    ${t.note ? `<p class="test-note">${esc(t.note)}</p>` : ""}
+    ${tests.length > 1 ? `<details class="records"><summary>历次成绩（${tests.length} 次）</summary><div class="table-wrap"><table>
+      <thead><tr><th>日期</th><th>考试</th><th class="r">总分</th><th class="r">听力</th><th class="r">阅读</th><th class="r">写作</th><th class="r">口语</th></tr></thead>
+      <tbody>${[...tests].reverse().map((x) => `<tr><td class="nowrap">${esc(fmtDate(x.date))}</td><td>${esc(x.name || "")}</td>
+        <td class="r"><b>${fmtBand(typeof x.overall === "number" ? x.overall : overallBand(x))}</b></td>
+        ${parts.map(([, k]) => `<td class="r">${fmtBand(x[k])}</td>`).join("")}</tr>`).join("")}</tbody>
+    </table></div></details>` : ""}
+  </section>`;
+}
+
 function tilesHtml(data) {
   const tiles = [];
 
@@ -664,6 +700,7 @@ function renderReport(data) {
   document.title = `${data.student.name} · 雅思备考进度`;
   $("report").innerHTML = [
     heroHtml(data),
+    testsHtml(data),
     tilesHtml(data),
     vocabHtml(data.vocab),
     practiceHtml("reading", "阅读", data.reading, READING_BANDS),
