@@ -21,6 +21,7 @@ import {
 } from "../docs/crypto.js";
 import { validateStudentData, emptyStudentData } from "./schema.mjs";
 import { vocabSeries } from "../docs/vocab.js";
+import { syncSharedInto } from "../docs/package.js";
 import { stampAssets } from "./stamp.mjs";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
@@ -186,6 +187,14 @@ async function cmdOpen(slug) {
   for (const s of slugs) await openOne(index, kek, s);
 }
 
+async function loadStudentData(index, kek, slug) {
+  const { fileId } = getStudent(index, slug);
+  const envelope = await readEnvelope(fileId);
+  const rawKey = await unwrapForAdmin(envelope, kek);
+  const data = await decryptJson(await importDataKey(rawKey), envelope.data);
+  return { fileId, envelope, rawKey, data };
+}
+
 async function saveOne(index, kek, slug) {
   const s = getStudent(index, slug);
   if (!existsSync(workPath(slug))) die(`找不到 ${path.relative(process.cwd(), workPath(slug))}，请先运行 open。`);
@@ -194,6 +203,15 @@ async function saveOne(index, kek, slug) {
     data = JSON.parse(await readFile(workPath(slug), "utf8"));
   } catch (e) {
     die(`${slug}.json 不是合法的 JSON：${e.message}`);
+  }
+  // 共用课时包：先取兄弟姐妹最新的已上节数，保存后再把自己的节数写进她们的数据。
+  const siblings = [];
+  for (const x of data.student.sharedLessons || []) {
+    if (!index.students[x.code]) die(`sharedLessons 里的学生代号 “${x.code}” 不存在。`);
+    const sib = await loadStudentData(index, kek, x.code);
+    x.name = sib.data.student.name;
+    x.done = sib.data.student.lessonsDone ?? 0;
+    siblings.push({ code: x.code, ...sib });
   }
   const problems = validateStudentData(data);
   if (problems.length) die(`${slug}.json 数据有问题：\n  - ` + problems.join("\n  - "));
@@ -208,6 +226,17 @@ async function saveOne(index, kek, slug) {
   const envelope = await readEnvelope(s.fileId);
   const rawKey = await unwrapForAdmin(envelope, kek);
   await writeStudentData(s.fileId, rawKey, envelope.parent, kek, data);
+  for (const sib of siblings) {
+    if (!syncSharedInto(sib.data, slug, data)) continue;
+    await writeStudentData(sib.fileId, sib.rawKey, sib.envelope.parent, kek, sib.data);
+    if (existsSync(workPath(sib.code))) {
+      // work/ 里如果有她的解密副本，也一起更新，免得之后保存时用旧数字覆盖。
+      const w = JSON.parse(await readFile(workPath(sib.code), "utf8"));
+      syncSharedInto(w, slug, data);
+      await writeFile(workPath(sib.code), JSON.stringify(w, null, 2) + "\n");
+    }
+    console.log(`  已同步共用课时包到 ${sib.data.student.name}（${sib.code}）`);
+  }
   // 姓名以学生数据为准，同步到管理索引。
   const renamed = s.name !== data.student.name;
   s.name = data.student.name;

@@ -2,8 +2,9 @@
 // 管理密钥只留在内存里；GitHub 令牌（只允许修改本仓库）可选择记在这台设备上。
 
 import { deriveKey, fromB64, decryptBytes, decryptJson, encryptJson, importDataKey } from "./crypto.js?v=f2f942ec75";
-import { validateStudentData } from "./schema.js?v=8fa84b7233";
-import { renderCalendar } from "./calendar.js?v=12a87b2523";
+import { validateStudentData } from "./schema.js?v=e8d99af09f";
+import { renderCalendar } from "./calendar.js?v=f4eb56e32b";
+import { syncSharedInto, lessonsLeft } from "./package.js?v=6236f342a2";
 
 const $ = (id) => document.getElementById(id);
 const TOKEN_KEY = "ielts-gh-token";
@@ -137,15 +138,36 @@ window.addEventListener("beforeunload", (ev) => {
   if (isDirty()) ev.preventDefault();
 });
 
-async function loadStudent(slug) {
-  const s = index.students[slug];
-  const path = `docs/data/${s.fileId}.json`;
-  $("editor").innerHTML = `<div class="loading">正在加载…</div>`;
+async function readStudent(slug) {
+  const path = `docs/data/${index.students[slug].fileId}.json`;
   const { sha, json: envelope } = await readRepoFile(path);
   const rawKey = await decryptBytes(kek, envelope.admin);
   const data = await decryptJson(await importDataKey(rawKey), envelope.data);
-  data.schedule ??= [];
-  cur = { slug, path, sha, envelope, rawKey, data, saved: JSON.stringify(data) };
+  return { slug, path, sha, envelope, rawKey, data };
+}
+
+async function writeStudent(st) {
+  const envelope = { ...st.envelope, data: await encryptJson(await importDataKey(st.rawKey), st.data) };
+  st.sha = await writeRepoFile(st.path, JSON.stringify(envelope, null, 2) + "\n", st.sha);
+  st.envelope = envelope;
+}
+
+// 共用课时包：用兄弟姐妹最新的已上节数刷新 sharedLessons。
+async function refreshShared(data) {
+  for (const x of data.student.sharedLessons || []) {
+    if (!index.students[x.code]) continue;
+    const sib = (await readStudent(x.code)).data.student;
+    x.name = sib.name;
+    x.done = sib.lessonsDone ?? 0;
+  }
+}
+
+async function loadStudent(slug) {
+  $("editor").innerHTML = `<div class="loading">正在加载…</div>`;
+  cur = await readStudent(slug);
+  cur.data.schedule ??= [];
+  await refreshShared(cur.data);
+  cur.saved = JSON.stringify(cur.data);
   render();
 }
 
@@ -215,6 +237,8 @@ function render() {
         <label>已上 <input type="number" min="0" id="lessons-done" value="${s.lessonsDone ?? ""}"> 节</label>
         <label>课程包共 <input type="number" min="1" id="lessons-total" value="${s.lessonsTotal ?? ""}"> 节</label>
         <span class="hint">把课改成“已上课”时，已上节数会自动 +1</span>
+        ${s.sharedLessons?.length ? `<span class="hint">与 ${s.sharedLessons.map((x) => `${esc(x.name)}（已上 ${x.done} 节）`).join("、")} 共用课时包，
+          ${lessonsLeft(s) < 0 ? `已超出 <b>${-lessonsLeft(s)}</b> 节` : `剩余 <b>${lessonsLeft(s)}</b> 节`}。保存时会同步到她们的页面。</span>` : ""}
       </div>
     </section>
 
@@ -334,10 +358,14 @@ $("save-btn").addEventListener("click", async () => {
   btn.textContent = "正在保存…";
   try {
     cur.data.updatedAt = today();
-    const envelope = { ...cur.envelope, data: await encryptJson(await importDataKey(cur.rawKey), cur.data) };
-    cur.sha = await writeRepoFile(cur.path, JSON.stringify(envelope, null, 2) + "\n", cur.sha);
-    cur.envelope = envelope;
+    await refreshShared(cur.data);
+    await writeStudent(cur);
     cur.saved = JSON.stringify(cur.data);
+    // 把这次的已上节数和课时包总数同步给共用课时包的兄弟姐妹。
+    for (const x of cur.data.student.sharedLessons || []) {
+      const sib = await readStudent(x.code);
+      if (syncSharedInto(sib.data, cur.slug, cur.data)) await writeStudent(sib);
+    }
     updateSaveBar("已保存 ✓ 家长页面约 1 分钟内更新");
     setTimeout(() => !isDirty() && updateSaveBar(), 6000);
   } catch (e) {

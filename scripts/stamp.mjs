@@ -10,7 +10,7 @@ import { fileURLToPath } from "node:url";
 const DOCS = path.join(path.dirname(fileURLToPath(import.meta.url)), "..", "docs");
 
 // 被其他模块 import、自身不 import 本地文件的模块。
-const LEAVES = ["crypto.js", "vocab.js", "calendar.js", "schema.js"];
+const LEAVES = ["crypto.js", "vocab.js", "package.js", "schema.js"];
 // 入口模块，以及引用它们的页面。
 const ENTRIES = { "app.js": "index.html", "admin.js": "admin.html" };
 
@@ -34,6 +34,9 @@ export async function stampAssets() {
   // 先给叶子模块定版本，写进入口模块，再计算入口模块的版本写进页面。
   const leaves = {};
   for (const f of LEAVES) leaves[f] = await version(f);
+  // calendar.js 引用 package.js，所以先盖它的版本，再把它当作叶子。
+  await rewrite("calendar.js", { "package.js": leaves["package.js"] });
+  leaves["calendar.js"] = await version("calendar.js");
   const css = await version("style.css");
   for (const [entry, page] of Object.entries(ENTRIES)) {
     await rewrite(entry, leaves);

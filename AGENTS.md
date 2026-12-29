@@ -60,6 +60,11 @@ pass it to the parent.
     "examDate": "2027-03-20",      // YYYY-MM-DD or null; shows a countdown
     "lessonsDone": 32,             // classes taken so far; bump by 1 for each new class the teacher reports
     "lessonsTotal": 40,            // classes in the course package; together they show the 剩余课程 box
+                                   // lessonsDone may be a multiple of 0.5 (the teacher counts half classes)
+    "sharedLessons": [ { "code": "shuyan" } ],  // siblings sharing ONE package (黄佳妍 + 黄舒妍 do).
+                                   // List only codes: `save` fills in name/done, copies this student's
+                                   // lessonsDone and lessonsTotal into each sibling, and re-encrypts them too.
+                                   // Remaining = lessonsTotal − own lessonsDone − siblings' done (can go negative).
     "currentLevel": "总分 6.0（2026年9月模考）",   // free text, Chinese
     "teacherNote": "…"             // 老师寄语 shown at top; Chinese; update when the teacher gives an overall comment
   },
@@ -156,6 +161,8 @@ nearest 0.5), and `feedback` (Chinese, 优点 / 需要改进 with quoted example
   key plus a fine-grained GitHub token (Contents: read/write on this repo only), edit `schedule` / `lessonsDone` /
   `lessonsTotal`, and it re-encrypts in the browser and commits via the GitHub API. Its edits land on `main`, so
   `git pull` before you start editing data.
+- `docs/package.js` holds the class-package math (remaining, shared between siblings), used by the page, the admin
+  page and `admin.mjs save`.
 - `docs/schema.js` is the validator shared by the admin page and `scripts/admin.mjs` (`scripts/schema.mjs` re-exports it).
 - `docs/calendar.js` renders the 课表 tab (`#calendar`): month grid, upcoming list, history, and a .ics download.
 - `docs/vocab.js` holds the word de-duplication logic, shared by the page and `admin.mjs save` (which writes each entry's

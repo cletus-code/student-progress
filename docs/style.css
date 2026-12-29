@@ -294,6 +294,7 @@ main { max-width: 1080px; margin: 0 auto; padding: 24px 16px 64px; }
 .countdown .v.date { font-size: 17px; line-height: 1.6; }
 .hero-side { display: flex; gap: 12px; align-items: stretch; }
 .lessons-box > div { min-width: 104px; }
+.lessons-box .over { font-size: 12px; font-weight: 600; color: var(--bad-text); margin-left: 6px; }
 .progress.progress-sm { height: 5px; margin: 5px 0 3px; }
 
 .note-card {

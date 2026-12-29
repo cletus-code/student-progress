@@ -1,6 +1,7 @@
 import { fileIdFor, unlockWithPassword, decryptEnvelopeData, toB64, fromB64 } from "./crypto.js?v=f2f942ec75";
 import { vocabSeries } from "./vocab.js?v=eb9433e0e4";
-import { renderCalendar } from "./calendar.js?v=12a87b2523";
+import { renderCalendar } from "./calendar.js?v=f4eb56e32b";
+import { lessonsLeft, givenName } from "./package.js?v=6236f342a2";
 
 const SESSION_KEY = "ielts-session";
 const $ = (id) => document.getElementById(id);
@@ -315,15 +316,22 @@ function heroHtml(data) {
   if (s.targetBand) meta.push(`目标总分 <b>${fmtBand(s.targetBand)}</b>`);
   if (s.currentLevel) meta.push(`当前水平：${esc(s.currentLevel)}`);
   let lessons = "";
-  if (typeof s.lessonsTotal === "number" && typeof s.lessonsDone === "number") {
-    const left = Math.max(0, s.lessonsTotal - s.lessonsDone);
-    const done = Math.min(1, s.lessonsDone / s.lessonsTotal);
+  const left = lessonsLeft(s);
+  if (left !== null) {
+    const shared = s.sharedLessons || [];
+    const used = s.lessonsTotal - left;
+    const done = Math.min(1, used / s.lessonsTotal);
+    // 共用课时包时写成“佳妍 62 + 舒妍 1 / 共 60 节”。
+    const usage = shared.length
+      ? `${[{ name: s.name, done: s.lessonsDone }, ...shared].map((x) => `${esc(givenName(x.name))} ${x.done}`).join(" + ")} / 共 ${s.lessonsTotal} 节`
+      : `已上 ${s.lessonsDone} / ${s.lessonsTotal} 节`;
     lessons = `
       <div class="countdown lessons-box">
         <div>
-          <div class="k">剩余课程</div><div class="v num">${left}<small>节</small></div>
-          <div class="progress progress-sm" role="progressbar" aria-valuenow="${s.lessonsDone}" aria-valuemin="0" aria-valuemax="${s.lessonsTotal}"><div style="width:${(done * 100).toFixed(1)}%"></div></div>
-          <div class="k num">已上 ${s.lessonsDone} / ${s.lessonsTotal} 节</div>
+          <div class="k">剩余课程${shared.length ? `（与${shared.map((x) => esc(givenName(x.name))).join("、")}共用）` : ""}</div>
+          <div class="v num">${Math.max(0, left)}<small>节</small>${left < 0 ? `<span class="over">已超出 ${-left} 节</span>` : ""}</div>
+          <div class="progress progress-sm" role="progressbar" aria-valuenow="${used}" aria-valuemin="0" aria-valuemax="${s.lessonsTotal}"><div style="width:${(done * 100).toFixed(1)}%"></div></div>
+          <div class="k num">${usage}</div>
         </div>
       </div>`;
   }

@@ -1,6 +1,8 @@
 // 课表：月历 + 即将上课列表 + 上课记录，可导出 .ics 加入手机日历。
 // 数据来自 data.schedule（老师维护）和 data.student.examDate。家长只能查看。
 
+import { lessonsLeft } from "./package.js?v=6236f342a2";
+
 const WEEKDAYS = ["一", "二", "三", "四", "五", "六", "日"];
 const KIND_LABEL = { done: "已上课", planned: "待上课", cancelled: "已取消", exam: "考试" };
 
@@ -133,7 +135,8 @@ export function renderCalendar(el, data) {
   const upcoming = evs.filter((e) => e.kind === "planned" || (e.kind === "exam" && e.date >= ymd(new Date())));
   const nextClass = upcoming.find((e) => e.kind === "planned");
   const done = evs.filter((e) => e.kind === "done");
-  const left = typeof s.lessonsTotal === "number" && typeof s.lessonsDone === "number" ? Math.max(0, s.lessonsTotal - s.lessonsDone) : null;
+  const rawLeft = lessonsLeft(s);
+  const left = rawLeft === null ? null : Math.max(0, rawLeft);
   const plannedCount = upcoming.filter((e) => e.kind === "planned").length;
   const unscheduled = left === null ? 0 : Math.max(0, left - plannedCount);
 
@@ -143,7 +146,7 @@ export function renderCalendar(el, data) {
         <h1>${esc(s.name)} 的课表</h1>
         <p class="meta">
           ${typeof s.lessonsDone === "number" ? `<span>已上 <b class="num">${s.lessonsDone}</b> 节</span>` : ""}
-          ${left !== null ? `<span>剩余 <b class="num">${left}</b> 节</span>` : ""}
+          ${left !== null ? `<span>剩余 <b class="num">${left}</b> 节${s.sharedLessons?.length ? "（共用课时包）" : ""}${rawLeft < 0 ? `，已超出 ${-rawLeft} 节` : ""}</span>` : ""}
           <span>下次上课：<b>${nextClass ? `${esc(cnDate(nextClass.date))} ${weekday(nextClass.date)}${timeRange(nextClass) ? " " + esc(timeRange(nextClass)) : ""}` : "待老师安排"}</b></span>
         </p>
       </div>

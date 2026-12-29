@@ -70,8 +70,16 @@ export function validateStudentData(d) {
     const tb = d.student.targetBand;
     if (tb !== null && tb !== undefined && (!isNum(tb) || tb < 0 || tb > 9)) problems.push("student.targetBand 必须是 0–9 的数字");
     checkDate(problems, "student.examDate", d.student.examDate, { optional: true });
-    const { lessonsDone, lessonsTotal } = d.student;
-    if (lessonsDone !== undefined && lessonsDone !== null && (!Number.isInteger(lessonsDone) || lessonsDone < 0)) problems.push("student.lessonsDone 必须是非负整数");
+    const { lessonsDone, lessonsTotal, sharedLessons } = d.student;
+    const half = (v) => isNum(v) && v >= 0 && (v * 2) % 1 === 0;
+    if (lessonsDone !== undefined && lessonsDone !== null && !half(lessonsDone)) problems.push("student.lessonsDone 必须是非负数，最小单位 0.5 节");
+    if (sharedLessons !== undefined) {
+      if (!Array.isArray(sharedLessons)) problems.push("student.sharedLessons 必须是数组");
+      else sharedLessons.forEach((x, i) => {
+        if (!x || typeof x.code !== "string" || !x.code) problems.push(`student.sharedLessons[${i}].code 必须是共用课时包的学生代号`);
+        if (!half(x?.done)) problems.push(`student.sharedLessons[${i}].done 必须是非负数，最小单位 0.5 节`);
+      });
+    }
     if (lessonsTotal !== undefined && lessonsTotal !== null && (!Number.isInteger(lessonsTotal) || lessonsTotal <= 0)) problems.push("student.lessonsTotal 必须是正整数");
   }
 
